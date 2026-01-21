@@ -181,3 +181,167 @@
     )
   )
 )
+
+
+;; Risk Management
+(define-private (calculate-risk-adjusted-yield 
+  (platform-id uint)
+)
+  (let 
+    (
+      (platform (unwrap-panic 
+        (map-get? yield-platforms { platform-id: platform-id })
+      ))
+      (base-apy (get base-apy platform))
+      (risk-score (get risk-score platform))
+    )
+    
+    ;; Advanced yield calculation with risk adjustment
+    (/ (* base-apy (- u100 risk-score)) u100)
+  )
+)
+
+;; Select Best Performing Platform
+(define-private (select-best-platform 
+  (platform { platform-id: uint, apy: uint })
+  (current-best uint)
+)
+  (if (> (get apy platform) current-best)
+    (get platform-id platform)
+    current-best
+  )
+)
+
+;; Distribute Funds Across Platforms
+(define-private (distribute-funds 
+  (total-amount uint)
+  (platform-id uint)
+  (allocation-percentage uint)
+)
+  (let 
+    (
+      (allocated-amount 
+        (/ (* total-amount allocation-percentage) u100)
+      )
+    )
+    ;; Implement cross-platform liquidity provision logic
+    (print { 
+      action: "distribute-funds", 
+      platform: platform-id, 
+      amount: allocated-amount 
+    })
+    
+    allocated-amount
+  )
+)
+
+;; Security and Access Control Enhancements
+(define-constant MAX-ADMIN-ROLES u3)
+(define-constant ADMIN-THRESHOLD u2)
+
+;; New Roles and Permissions
+(define-map role-assignments
+  { 
+    user: principal,
+    role: uint 
+  }
+  {
+    is-active: bool,
+    assigned-by: principal,
+    assigned-at: uint
+  }
+)
+
+;; Upgradability and Versioning
+(define-data-var contract-version uint u2)
+(define-data-var upgrade-timestamp uint u0)
+
+;; Staking and Rewards Mechanism
+(define-map staking-rewards
+  {
+    user: principal,
+    platform-id: uint
+  }
+  {
+    total-staked: uint,
+    reward-rate: uint,
+    last-claim-time: uint
+  }
+)
+
+;; NFT Position Tracking
+(define-non-fungible-token position-token uint)
+
+;; Whitelisting and KYC Integration
+(define-map user-whitelist
+  { user: principal }
+  {
+    is-verified: bool,
+    kyc-level: uint,
+    verification-timestamp: uint
+  }
+)
+
+;; Advanced Fee Management
+(define-map fee-tiers
+  { tier: uint }
+  {
+    min-deposit: uint,
+    max-deposit: uint,
+    fee-percentage: uint
+  }
+)
+
+;; Liquidation Protection
+(define-map liquidation-protection
+  { user: principal }
+  {
+    protection-amount: uint,
+    expires-at: uint
+  }
+)
+
+;; Whitelisting Function
+(define-public (add-to-whitelist
+  (user principal)
+  (kyc-level uint)
+)
+  (begin
+    (asserts! (is-eq tx-sender CONTRACT-OWNER) ERR-UNAUTHORIZED)
+    
+    (map-set user-whitelist 
+      { user: user }
+      {
+        is-verified: true,
+        kyc-level: kyc-level,
+        verification-timestamp: stacks-block-height
+      }
+    )
+    
+    (ok true)
+  )
+)
+
+;; Liquidation Protection Purchase
+(define-public (purchase-liquidation-protection
+  (protection-amount uint)
+  (duration uint)
+)
+  (begin
+    (try! (stx-transfer? 
+      protection-amount 
+      tx-sender 
+      (as-contract tx-sender)
+    ))
+    
+    (map-set liquidation-protection
+      { user: tx-sender }
+      {
+        protection-amount: protection-amount,
+        expires-at: (+ stacks-block-height duration)
+      }
+    )
+    
+    (ok true)
+  )
+)
